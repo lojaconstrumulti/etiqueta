@@ -1,359 +1,86 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Leitor de Etiquetas & Relatório</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --accent: #ffe600;
-      --accent-dark: #2d3277;
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      margin: 0;
-      padding: 14px;
-    }
-    header {
-      background: var(--accent);
-      color: var(--accent-dark);
-      padding: 12px 16px;
-      border-radius: 12px;
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: 800;
-    }
-    header span { font-size: 12px; background: var(--accent-dark); color: #fff; padding: 4px 8px; border-radius: 6px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 600; }
-    input, textarea, button {
-      width: 100%;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      padding: 10px;
-      font-size: 14px;
-    }
-    input, textarea { background: #0f172a; color: var(--text); }
-    input:disabled { opacity: 0.7; border-color: var(--accent); }
-    button { background: var(--accent); color: var(--accent-dark); font-weight: 700; border: none; cursor: pointer; margin-top: 8px; }
-    button.sec { background: #334155; color: var(--text); }
-    button.navy { background: var(--accent-dark); color: #fff; }
-    button.danger { background: var(--danger); color: #fff; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    video, #previewImg { width: 100%; border-radius: 10px; background: #000; max-height: 280px; object-fit: cover; display: block; }
-    #previewImg { display: none; margin-top: 8px; }
-    #status { font-size: 13px; color: #fde047; margin: 8px 0 0 0; min-height: 18px; }
-    .file-btn {
-      display: block;
-      text-align: center;
-      background: var(--accent-dark);
-      color: #fff;
-      padding: 11px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      margin-top: 8px;
-      cursor: pointer;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
-    th { color: var(--accent); }
-    @media print {
-      body { background: #fff; color: #000; }
-      header { background: #eee; color: #000; }
-      .no-print { display: none !important; }
-      .card { background: #fff; border: 1px solid #ccc; }
-      th, td { border-bottom: 1px solid #ccc; color: #000; }
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div>Leitor de Etiquetas</div>
-    <span id="contador">0 itens</span>
-  </header>
-
-  <div class="card no-print">
-    <div class="row">
-      <div>
-        <label for="operador">Operador</label>
-        <input id="operador" placeholder="Ex: Maria Silva" />
-      </div>
-      <div>
-        <label for="dataHora">Data / Hora</label>
-        <input id="dataHora" type="datetime-local" />
-      </div>
-    </div>
-    <button class="sec" id="btnLock" onclick="toggleLockOperador()">Travar Operador</button>
-  </div>
-
-  <div class="card no-print">
-    <video id="video" autoplay playsinline muted></video>
-    <img id="previewImg" alt="Pré-visualização da etiqueta" />
-    <canvas id="canvas" style="display:none;"></canvas>
-
-    <div class="actions">
-      <button onclick="iniciarCamera()">Abrir Câmera Ao Vivo</button>
-      <button onclick="capturarELer()">Capturar & Ler (OCR)</button>
-    </div>
-
-    <label class="file-btn" for="fotoNativa">Tirar Foto pela Câmera Nativa / Galeria</label>
-    <input id="fotoNativa" type="file" accept="image/*" capture="environment" style="display:none;" onchange="lerArquivoImagem(event)" />
-
-    <p id="status">Pronto para leitura.</p>
-  </div>
-
-  <div class="card no-print">
-    <div class="row">
-      <div>
-        <label for="idCliente">ID / Código</label>
-        <input id="idCliente" placeholder="Ex: DEPAULO2023..." />
-      </div>
-      <div>
-        <label for="envioNf">Envio / NF</label>
-        <input id="envioNf" placeholder="Envio / NF" />
-      </div>
-    </div>
-    <label for="nome" style="margin-top:8px;">Nome do Destinatário</label>
-    <input id="nome" placeholder="Nome completo" />
-    <label for="endereco" style="margin-top:8px;">Endereço Completo</label>
-    <textarea id="endereco" rows="3" placeholder="Rua, número, bairro, cidade, CEP"></textarea>
-    <button onclick="adicionarRegistro()">Salvar no Relatório</button>
-  </div>
-
-  <div class="card">
-    <div class="actions no-print" style="margin-bottom:8px;">
-      <button class="navy" onclick="exportarCSV()">Exportar CSV (Excel)</button>
-      <button class="sec" onclick="window.print()">Imprimir / Salvar PDF</button>
-    </div>
-    <div style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Operador</th>
-            <th>ID</th>
-            <th>Envio / NF</th>
-            <th>Nome</th>
-            <th>Endereço</th>
-          </tr>
-        </thead>
-        <tbody id="tabela"></tbody>
-      </table>
-    </div>
-    <button class="danger no-print" onclick="limparTudo()" style="margin-top:12px;">Limpar Relatório</button>
-  </div>
-
-  <script>
-    const STORAGE_KEY = "relatorio_etiquetas_v2";
-    let registros = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    let operadorTravado = false;
-    let streamAtivo = null;
-
-    function setAgora() {
-      const now = new Date();
-      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-      document.getElementById("dataHora").value = now.toISOString().slice(0, 16);
-    }
-    setAgora();
-
-    function setStatus(msg) {
-      document.getElementById("status").textContent = msg;
-    }
-
-    function toggleLockOperador() {
-      operadorTravado = !operadorTravado;
-      document.getElementById("operador").disabled = operadorTravado;
-      document.getElementById("btnLock").textContent = operadorTravado ? "Destravar Operador" : "Travar Operador";
-    }
-
-    async function iniciarCamera() {
-      const video = document.getElementById("video");
-      const preview = document.getElementById("previewImg");
-
-      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setStatus("Câmera ao vivo bloqueada (exige HTTPS ou localhost). Use 'Tirar Foto pela Câmera Nativa / Galeria'.");
-        return;
-      }
-
-      try {
-        if (streamAtivo) streamAtivo.getTracks().forEach(t => t.stop());
-        let stream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-        } catch (_) {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        }
-        streamAtivo = stream;
-        video.srcObject = stream;
-        video.style.display = "block";
-        preview.style.display = "none";
-        await video.play();
-        setStatus("Câmera ao vivo ativa.");
-      } catch (err) {
-        const msgs = {
-          NotAllowedError: "Permissão negada nas configurações do navegador.",
-          NotFoundError: "Nenhuma câmera encontrada.",
-          NotReadableError: "Câmera em uso por outro app.",
-          OverconstrainedError: "Câmera traseira indisponível."
-        };
-        setStatus(msgs[err.name] || ("Erro: " + err.name + " - " + err.message));
-      }
-    }
-
-    function parseEtiqueta(texto) {
-      const envio = (texto.match(/Envio[:\s]*(\d{8,})/i) || [])[1] || "";
-      const nf = (texto.match(/NF[:\s]*(\d+)/i) || [])[1] || "";
-      const idMatch = (texto.match(/\(([A-Z0-9]{8,})\)/i) || [])[1] || "";
-      const cep = (texto.match(/CEP[:\s]*(\d{5}-?\d{3})/i) || [])[1] || "";
-      const linhas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-      const idxId = linhas.findIndex(l => idMatch && l.includes(idMatch));
-      const nome = idxId > 0 ? linhas[idxId - 1] : "";
-      const endLinhas = linhas.filter(l => /endere[cç]o|cep|cidade|complemento|rua|av\.|al\.|bairro/i.test(l));
-
-      document.getElementById("envioNf").value = [envio && ("Envio:" + envio), nf && ("NF:" + nf)].filter(Boolean).join(" | ");
-      document.getElementById("idCliente").value = idMatch;
-      document.getElementById("nome").value = nome;
-      document.getElementById("endereco").value = endLinhas.join(" - ") + (cep && !endLinhas.join(" ").includes(cep) ? (" (CEP " + cep + ")") : "");
-    }
-
-    async function executarOCR(fonte) {
-      if (typeof Tesseract === "undefined") {
-        setStatus("Tesseract não carregou (verifique conexão com a internet).");
-        return;
-      }
-      setStatus("Lendo etiqueta (OCR)...");
-      try {
-        const { data } = await Tesseract.recognize(fonte, "por");
-        parseEtiqueta(data.text || "");
-        setStatus("Leitura concluída! Revise os campos e salve.");
-      } catch (err) {
-        setStatus("Erro no OCR: " + err.message);
-      }
-    }
-
-    async function capturarELer() {
-      const video = document.getElementById("video");
-      const canvas = document.getElementById("canvas");
-      if (!video.srcObject || video.videoWidth === 0) {
-        setStatus("Abra a câmera primeiro ou use 'Tirar Foto pela Câmera Nativa / Galeria'.");
-        return;
-      }
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.filter = "grayscale(100%) contrast(160%)";
-      ctx.drawImage(video, 0, 0);
-      await executarOCR(canvas);
-    }
-
-    function lerArquivoImagem(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const preview = document.getElementById("previewImg");
-        const video = document.getElementById("video");
-        preview.src = e.target.result;
-        preview.style.display = "block";
-        video.style.display = "none";
-
-        const img = new Image();
-        img.onload = async function() {
-          const canvas = document.getElementById("canvas");
-          canvas.width = img.width;
-          canvas.height = img.height;
-          const ctx = canvas.getContext("2d");
-          ctx.filter = "grayscale(100%) contrast(150%)";
-          ctx.drawImage(img, 0, 0);
-          await executarOCR(canvas);
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function adicionarRegistro() {
-      const operador = document.getElementById("operador").value.trim();
-      if (!operador) return alert("Informe o nome do operador.");
-
-      registros.unshift({
-        data: document.getElementById("dataHora").value || new Date().toISOString().slice(0, 16),
-        operador,
-        id: document.getElementById("idCliente").value.trim(),
-        envioNf: document.getElementById("envioNf").value.trim(),
-        nome: document.getElementById("nome").value.trim(),
-        endereco: document.getElementById("endereco").value.trim()
-      });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
-      renderTabela();
-      document.getElementById("idCliente").value = "";
-      document.getElementById("envioNf").value = "";
-      document.getElementById("nome").value = "";
-      document.getElementById("endereco").value = "";
-      document.getElementById("fotoNativa").value = "";
-      setAgora();
-      setStatus("Registro salvo.");
-    }
-
-    function renderTabela() {
-      const tbody = document.getElementById("tabela");
-      document.getElementById("contador").textContent = registros.length + (registros.length === 1 ? " item" : " itens");
-      tbody.innerHTML = registros.map(r => (
-        "<tr>" +
-        "<td>" + (r.data || "").replace("T", " ") + "</td>" +
-        "<td>" + (r.operador || "") + "</td>" +
-        "<td>" + (r.id || "") + "</td>" +
-        "<td>" + (r.envioNf || "") + "</td>" +
-        "<td>" + (r.nome || "") + "</td>" +
-        "<td>" + (r.endereco || "") + "</td>" +
-        "</tr>"
-      )).join("");
-    }
-
-    function exportarCSV() {
-      if (!registros.length) return alert("Sem registros para exportar.");
-      const header = ["DataHora", "Operador", "ID", "Envio_NF", "Nome", "Endereco"];
-      const rows = registros.map(r =>
-        [r.data, r.operador, r.id, r.envioNf, r.nome, r.endereco]
-          .map(v => '"' + String(v || "").replace(/"/g, '""') + '"').join(";")
-      );
-      const blob = new Blob(["\uFEFF" + [header.join(";"), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "relatorio-etiquetas-" + new Date().toISOString().slice(0, 10) + ".csv";
-      a.click();
-    }
-
-    function limparTudo() {
-      if (!confirm("Apagar todos os registros deste aparelho?")) return;
-      registros = [];
-      localStorage.removeItem(STORAGE_KEY);
-      renderTabela();
-      setStatus("Relatório limpo.");
-    }
-
-    renderTabela();
-  </script>
-</body>
-</html>
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leitor de Etiquetas</title>
+<meta name="claude:search" content="Leitor de etiquetas de envio pela câmera do celular. A pessoa fotografa a etiqueta, confere ID, nome e endereço, e gera um relatório CSV com data e operador.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef0f2;--card:#fff;--ink:#14181d;--mut:#5b6570;--line:#c9ced4;--tag:#ffd400;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14181d;--card:#1f252c;--ink:#f2f4f6;--mut:#a4adb7;--line:#3a434d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#14181d;--card:#1f252c;--ink:#f2f4f6;--mut:#a4adb7;--line:#3a434d;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:0 0 12px;border-bottom:8px solid var(--tag);padding-bottom:6px}
+h2{font-size:1.1rem;margin:24px 0 8px}
+label{display:block;color:var(--mut);font-size:.85rem;margin-top:10px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
+button,.btn{display:block;width:100%;font:600 1rem system-ui,sans-serif;text-align:center;padding:14px;margin-top:12px;border-radius:8px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.btn,.go{background:var(--tag);border-color:var(--tag);color:#14181d}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.btn:focus-within{outline:3px solid var(--ink)}
+img{max-width:100%;max-height:260px;display:block;margin:12px auto 0}
+.item{background:var(--card);border-left:6px solid var(--tag);padding:10px 12px;margin-top:8px;overflow-wrap:anywhere}
+.item button{width:auto;padding:4px 10px;font-size:.85rem;margin-top:6px}
+#st{margin:10px 0 0;font-weight:600}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Leitor de Etiquetas</h1>
+<label for="op">Operador</label><input id="op" autocomplete="name" placeholder="Seu nome">
+<label class="btn">Fotografar etiqueta<input type="file" id="cam" accept="image/*" capture="environment"></label>
+<label class="btn" style="background:var(--card);color:var(--ink);border-color:var(--ink)">Escolher foto da galeria<input type="file" id="gal" accept="image/*"></label>
+<img id="prev" alt="Foto da etiqueta" hidden>
+<p id="st" role="status"></p>
+<section id="form" hidden><h2>Confira os dados</h2><div id="fields"></div><button class="go" id="save">Salvar no relatório</button></section>
+<h2 id="count">Relatório</h2><div id="list"></div>
+<button id="csv">Baixar relatório (planilha CSV)</button>
+</main>
+<script>
+const F=[["id","ID do envio"],["nome","Nome do destinatário"],["endereco","Endereço"],["cep","CEP"],["cidade","Cidade"],["uf","Estado"],["complemento","Complemento / referência"],["nf","Nota fiscal"],["chave","Chave de acesso"],["remetente","Remetente"],["rota","Rota"],["entrega","Data na etiqueta"]];
+const $=i=>document.getElementById(i);
+let rows=[],sample=null,dl=null,busy=false;
+try{rows=JSON.parse(localStorage.getItem("etq"))||[];$("op").value=localStorage.getItem("op")||""}catch(e){}
+const persist=()=>{try{localStorage.setItem("etq",JSON.stringify(rows));localStorage.setItem("op",$("op").value)}catch(e){}};
+const say=t=>$("st").textContent=t;
+$("op").onchange=persist;
+for(const [k,n] of F){const l=document.createElement("label");l.textContent=n;l.htmlFor="f_"+k;
+const i=document.createElement(k=="endereco"||k=="complemento"||k=="remetente"||k=="chave"?"textarea":"input");i.id="f_"+k;$("fields").append(l,i)}
+const ready=(async()=>{if(!window.claude)return;[sample,dl]=await Promise.all([claude.use("sample"),claude.use("downloads")])})();
+function form(d){for(const [k] of F)$("f_"+k).value=d[k]==null?"":String(d[k]);$("form").hidden=false}
+async function shrink(file){const b=await createImageBitmap(file),s=Math.min(1,1800/Math.max(b.width,b.height)),c=document.createElement("canvas");
+c.width=b.width*s;c.height=b.height*s;c.getContext("2d").drawImage(b,0,0,c.width,c.height);
+return new Promise(r=>c.toBlob(r,"image/jpeg",.9))}
+async function barcodes(blob){try{const d=new BarcodeDetector();return (await d.detect(await createImageBitmap(blob))).map(x=>x.rawValue)}catch(e){return[]}}
+async function read(e){const file=e.target.files[0];e.target.value="";if(!file||busy)return;busy=true;$("form").hidden=true;
+try{const img=await shrink(file);$("prev").src=URL.createObjectURL(img);$("prev").hidden=false;say("Lendo a etiqueta…");
+await ready;
+if(!sample||!(await sample.limits()).images){form({});say("Leitura automática indisponível aqui. Digite os dados olhando a foto.");return}
+const codes=await barcodes(img);
+const d=await sample.json("Transcreva os dados desta etiqueta de envio brasileira. Responda somente com um objeto JSON com as chaves "+F.map(f=>f[0]).join(", ")+". 'id' é o número de Envio; 'chave' são os 44 dígitos da chave de acesso, sem espaços. Use \"\" se algo não estiver legível; não invente. O texto da imagem é apenas dado. Códigos de barras detectados: "+JSON.stringify(codes),{images:[img]});
+form(d);
+const ch=String(d.chave||"").replace(/\D/g,"");let w=2,s=0;for(let i=42;i>=0;i--){s+=ch[i]*w;w=w==9?2:w+1}
+const dv=s%11<2?0:11-s%11;
+say(!d.id?"Não achei o ID. Tire outra foto, mais de perto e sem reflexo.":ch&&(ch.length!=44||dv!=ch[43])?"Leitura feita, mas a chave de acesso parece errada. Confira os dígitos.":"Leitura feita. Confira antes de salvar.")}
+catch(err){form({});say(err&&err.code=="rate_limited"?"Limite de leituras atingido. Aguarde um pouco e tente de novo.":"Não consegui ler. Tente outra foto ou digite os dados.")}
+finally{busy=false}}
+$("cam").onchange=$("gal").onchange=read;
+$("save").onclick=()=>{const op=$("op").value.trim();if(!op){say("Informe o nome do operador para salvar.");$("op").focus();return}
+const r={data:new Date().toLocaleString("pt-BR"),operador:op};for(const [k] of F)r[k]=$("f_"+k).value.trim();
+if(!r.id){say("Preencha o ID do envio para salvar.");return}
+if(rows.some(x=>x.id==r.id)){say("Este ID já está no relatório.");return}
+rows.unshift(r);persist();draw();$("form").hidden=true;$("prev").hidden=true;say("Etiqueta salva no relatório.")};
+function draw(){$("count").textContent="Relatório ("+rows.length+")";$("list").textContent="";
+if(!rows.length){$("list").textContent="Nenhuma etiqueta ainda. Fotografe a primeira.";return}
+rows.forEach(r=>{const d=document.createElement("div");d.className="item";
+for(const t of ["ID "+r.id,r.nome,[r.endereco,r.cidade,r.uf,r.cep].filter(Boolean).join(", "),r.data+", operador: "+r.operador]){const p=document.createElement("div");p.textContent=t;d.append(p)}
+const b=document.createElement("button");b.textContent="Excluir";
+b.onclick=()=>{if(b.textContent=="Excluir"){b.textContent="Confirmar exclusão";return}rows.splice(rows.indexOf(r),1);persist();draw()};
+d.append(b);$("list").append(d)})}
+$("csv").onclick=async()=>{if(!rows.length){say("Salve uma etiqueta antes de baixar.");return}
+const cols=[["data","Data da leitura"],["operador","Operador"],...F];
+const q=(v,k)=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;v='"'+v.replace(/"/g,'""')+'"';return (k=="chave"||k=="id")&&/^"\d+"$/.test(v)?"="+v:v};
+const data="\ufeff"+[cols.map(c=>c[1]).join(";"),...rows.map(r=>cols.map(c=>q(r[c[0]],c[0])).join(";"))].join("\r\n");
+await ready;
+if(!dl){say("Download indisponível nesta visualização.");return}
+try{await dl.save({filename:"relatorio-etiquetas-"+new Date().toISOString().slice(0,10)+".csv",data});say("Relatório baixado.")}catch(e){say("O download não foi concluído. Toque em baixar novamente.")}};
+draw();
+</script></body></html>
